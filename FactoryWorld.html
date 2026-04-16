@@ -1,0 +1,1578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>FactoryWorld</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#080b0e;font-family:'Courier New',monospace;color:#dde8f0;-webkit-tap-highlight-color:transparent}
+#canvas{position:absolute;top:0;left:0;touch-action:none;display:block}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:20}
+#hud>*{pointer-events:auto}
+
+/* TOP BAR */
+#topbar{
+  position:absolute;top:0;left:0;right:0;height:46px;
+  background:rgba(6,10,16,0.95);border-bottom:1px solid #1a3050;
+  display:flex;align-items:center;padding:0 8px;gap:6px;
+  backdrop-filter:blur(6px);
+}
+.tbtn{
+  background:#0f1e2e;border:1px solid #1e4a70;color:#7dd3fc;
+  font-family:inherit;font-size:11px;cursor:pointer;
+  min-width:44px;min-height:34px;border-radius:2px;padding:0 8px;
+  transition:background 0.12s,border-color 0.12s;white-space:nowrap;
+}
+.tbtn:hover{background:#152838;border-color:#3a7aaf}
+.tbtn:active{background:#0a1828}
+#power-bar{
+  flex:1;display:flex;align-items:center;gap:10px;font-size:11px;min-width:0;
+}
+#power-txt{white-space:nowrap}
+.pok{color:#4ade80}.pwarn{color:#fb923c}.pbad{color:#f87171}
+#day-txt{color:#64748b;font-size:11px;white-space:nowrap}
+
+/* BOTTOM INVENTORY */
+#invbar{
+  position:absolute;bottom:0;left:0;right:0;min-height:68px;
+  background:rgba(6,10,16,0.95);border-top:1px solid #1a3050;
+  display:flex;align-items:center;padding:4px 6px;gap:3px;
+  overflow-x:auto;overflow-y:hidden;
+}
+.islot{
+  flex-shrink:0;width:54px;height:58px;
+  background:#0b1620;border:1px solid #1a3050;border-radius:2px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  cursor:pointer;position:relative;transition:border-color 0.1s;
+  user-select:none;
+}
+.islot:hover{border-color:#2a6090}
+.islot.sel{border-color:#7dd3fc;background:#0d1e30}
+.iico{font-size:19px;line-height:1}
+.icnt{font-size:10px;color:#94a3b8;min-height:12px}
+.iname{font-size:8px;color:#475569;max-width:52px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+.islot-num{position:absolute;top:1px;left:3px;font-size:8px;color:#334155}
+
+/* BUILD MENU */
+#bmenu{
+  position:absolute;bottom:70px;left:0;right:0;
+  background:rgba(5,9,14,0.97);border-top:1px solid #1a3050;
+  max-height:260px;overflow-y:auto;overflow-x:hidden;
+  padding:8px;display:none;flex-wrap:wrap;gap:5px;
+  backdrop-filter:blur(8px);
+}
+#bmenu.open{display:flex}
+.bcat{width:100%;font-size:9px;color:#475569;padding:4px 2px 1px;text-transform:uppercase;letter-spacing:1px}
+.bitem{
+  width:70px;background:#0b1620;border:1px solid #1a3050;
+  border-radius:2px;padding:5px 3px;cursor:pointer;text-align:center;
+  transition:border-color 0.1s;flex-shrink:0;
+}
+.bitem:hover{border-color:#2a6090;background:#0e1e2e}
+.bitem.sel{border-color:#7dd3fc;background:#0d2040}
+.bitem.locked{opacity:0.35;cursor:not-allowed}
+.bico{font-size:20px}
+.bname{font-size:9px;color:#94a3b8;margin-top:2px;line-height:1.2}
+
+/* BUILD TOGGLE */
+#btoggle{
+  position:absolute;bottom:70px;right:8px;
+  width:52px;height:44px;
+  background:rgba(8,18,30,0.9);border:1px solid #1e4a70;
+  color:#7dd3fc;font-size:22px;display:flex;align-items:center;
+  justify-content:center;cursor:pointer;border-radius:2px;
+}
+
+/* MINIMAP */
+#minimap{
+  position:absolute;top:54px;right:8px;
+  width:120px;height:120px;border:1px solid #1a3050;
+  background:#080b0e;cursor:pointer;border-radius:2px;overflow:hidden;
+}
+
+/* OVERLAYS */
+.overlay{
+  position:absolute;inset:0;background:rgba(4,7,10,0.97);
+  z-index:50;display:none;flex-direction:column;overflow:auto;padding:14px;
+}
+.overlay.open{display:flex}
+.ovhdr{
+  display:flex;justify-content:space-between;align-items:center;
+  margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid #1a3050;
+}
+.ovtitle{font-size:15px;color:#7dd3fc}
+
+/* RESEARCH */
+.rtier{margin-bottom:16px}
+.rtitle{font-size:12px;color:#7dd3fc;border-bottom:1px solid #1a3050;padding-bottom:3px;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px}
+.ritem{background:#0b1620;border:1px solid #1a3050;border-radius:2px;padding:8px;margin-bottom:5px}
+.ritem.done{border-color:#4ade80}
+.rn{font-size:12px;color:#dde8f0}
+.rc{font-size:10px;color:#64748b;margin-top:3px}
+.rbtn{background:#0f1e2e;border:1px solid #1e4a70;color:#7dd3fc;padding:4px 10px;font-family:inherit;font-size:11px;cursor:pointer;margin-top:5px;border-radius:2px}
+.rbtn:hover{background:#152838}
+
+/* MILESTONES */
+#milestones-panel{
+  position:absolute;top:54px;left:8px;
+  background:rgba(5,9,14,0.95);border:1px solid #1a3050;
+  padding:8px;width:190px;font-size:11px;border-radius:2px;
+  display:none;max-height:calc(100vh - 180px);overflow-y:auto;
+}
+#milestones-panel.open{display:block}
+.mitem{padding:3px 0;color:#64748b;font-size:10px}
+.mitem.done{color:#4ade80}
+.mitem.done::before{content:'✓ '}
+
+/* NOTIFICATIONS */
+#notifs{
+  position:absolute;bottom:76px;left:50%;transform:translateX(-50%);
+  display:flex;flex-direction:column;gap:4px;align-items:center;
+  pointer-events:none;z-index:60;min-width:200px;
+}
+.toast{
+  background:rgba(6,10,16,0.97);border:1px solid #1e4a70;
+  color:#7dd3fc;padding:6px 14px;font-size:11px;border-radius:2px;
+  text-align:center;white-space:nowrap;
+  animation:tin 0.15s ease-out, tout 0.25s ease-in 2.75s forwards;
+}
+@keyframes tin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@keyframes tout{to{opacity:0;transform:translateY(-4px)}}
+
+/* JOYSTICK */
+#joystick-zone{
+  position:absolute;bottom:82px;left:16px;
+  width:100px;height:100px;pointer-events:auto;display:none;
+}
+#jbg{position:absolute;inset:0;border-radius:50%;background:rgba(20,50,80,0.35);border:2px solid rgba(100,180,255,0.25)}
+#jthumb{
+  position:absolute;width:38px;height:38px;
+  background:rgba(100,180,255,0.55);border-radius:50%;
+  top:50%;left:50%;transform:translate(-50%,-50%);
+  transition:none;
+}
+
+/* MOBILE ACTIONS */
+#mobactions{position:absolute;bottom:82px;right:12px;display:none;flex-direction:column;gap:6px}
+.mab{
+  width:52px;height:52px;background:rgba(8,18,30,0.88);
+  border:1px solid #1e4a70;border-radius:50%;color:#7dd3fc;
+  font-size:20px;display:flex;align-items:center;justify-content:center;
+  cursor:pointer;user-select:none;
+}
+
+/* RECIPE/INSPECT MODAL */
+#modal{
+  position:fixed;inset:0;background:rgba(0,0,0,0.82);
+  z-index:100;display:none;align-items:center;justify-content:center;
+}
+#modal.open{display:flex}
+#modal-box{
+  background:#0b1620;border:1px solid #1e4a70;
+  padding:16px;min-width:240px;max-width:90vw;max-height:80vh;
+  overflow-y:auto;border-radius:3px;
+}
+.modal-title{font-size:14px;color:#7dd3fc;margin-bottom:10px}
+.mopt{
+  background:#080e16;border:1px solid #1a3050;border-radius:2px;
+  padding:8px;margin-bottom:5px;cursor:pointer;transition:border-color 0.1s;
+}
+.mopt:hover{border-color:#2a6090}
+.mopt.sel{border-color:#7dd3fc;background:#0a1828}
+.mopt-name{font-size:12px;color:#dde8f0}
+.mopt-sub{font-size:10px;color:#64748b;margin-top:2px}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:#080b0e}
+::-webkit-scrollbar-thumb{background:#1a3050;border-radius:3px}
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div id="hud">
+  <!-- TOP -->
+  <div id="topbar">
+    <button class="tbtn" id="btn-save">💾 Save</button>
+    <button class="tbtn" id="btn-load">📂 Load</button>
+    <button class="tbtn" id="btn-research">🔬 Tech</button>
+    <button class="tbtn" id="btn-miles">🏆</button>
+    <div id="power-bar">
+      <span id="power-txt" class="pok">⚡ 0/0 MW</span>
+    </div>
+    <span id="day-txt">Day 1</span>
+  </div>
+
+  <!-- MINIMAP -->
+  <div id="minimap"><canvas id="mmcanvas" width="120" height="120"></canvas></div>
+
+  <!-- MILESTONES -->
+  <div id="milestones-panel"></div>
+
+  <!-- INVENTORY -->
+  <div id="invbar"></div>
+
+  <!-- BUILD MENU -->
+  <div id="bmenu"></div>
+  <div id="btoggle">🏗</div>
+
+  <!-- TOASTS -->
+  <div id="notifs"></div>
+
+  <!-- JOYSTICK -->
+  <div id="joystick-zone"><div id="jbg"></div><div id="jthumb"></div></div>
+
+  <!-- MOBILE BTNS -->
+  <div id="mobactions">
+    <div class="mab" id="mob-rot">↻</div>
+    <div class="mab" id="mob-del">🗑</div>
+    <div class="mab" id="mob-hand">⛏</div>
+  </div>
+
+  <!-- RESEARCH OVERLAY -->
+  <div class="overlay" id="ov-research">
+    <div class="ovhdr">
+      <div class="ovtitle">🔬 Technology Tree</div>
+      <button class="tbtn" id="btn-close-research">✕</button>
+    </div>
+    <div id="research-body"></div>
+  </div>
+
+  <!-- MODAL -->
+  <div id="modal">
+    <div id="modal-box">
+      <div class="modal-title" id="modal-title">Select Recipe</div>
+      <div id="modal-body"></div>
+      <button class="tbtn" style="margin-top:8px" onclick="closeModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// =============================================================
+// FACTORYWORLD — Complete 2D Factory Builder
+// All systems: world gen, buildings, belts, power, fluids,
+// research, milestones, save/load, cross-platform input
+// =============================================================
+
+// ========== CONSTANTS ==========
+const C = {
+  TILE:48, W:100, H:100,
+  MIN_ZOOM:0.25, MAX_ZOOM:2.2,
+  PLAYER_SPEED:190,
+  HAND_MINE_RATE:0.5,
+  MINER_RATE:1,
+  BELT_T1:1, BELT_T2:2,
+  POLE_RANGE:6, POLE_H_RANGE:30,
+  AUTOSAVE:60,
+};
+
+// ========== SEEDED RNG ==========
+function rng32(seed){
+  return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+}
+
+// ========== ITEM DEFINITIONS ==========
+const ITEMS={
+  iron_ore:    {n:'Iron Ore',    ico:'🟠',col:'#bf5520'},
+  copper_ore:  {n:'Copper Ore',  ico:'🔵',col:'#2563eb'},
+  coal:        {n:'Coal',        ico:'◼',  col:'#222'},
+  stone:       {n:'Stone',       ico:'🪨', col:'#9c8c70'},
+  crude_oil:   {n:'Crude Oil',   ico:'🛢', col:'#2c1100'},
+  wood:        {n:'Wood',        ico:'🪵', col:'#7b3b0c'},
+  iron_ingot:  {n:'Iron Ingot',  ico:'🔩', col:'#94a3b8'},
+  copper_ingot:{n:'Copper Ingot',ico:'🔶', col:'#f59e0b'},
+  concrete:    {n:'Concrete',    ico:'🧱', col:'#9ca3af'},
+  iron_plate:  {n:'Iron Plate',  ico:'▪',  col:'#7f8ea0'},
+  iron_rod:    {n:'Iron Rod',    ico:'▬',  col:'#94a3b8'},
+  wire:        {n:'Wire',        ico:'〰', col:'#fbbf24'},
+  cable:       {n:'Cable',       ico:'🔗', col:'#d97706'},
+  rotor:       {n:'Rotor',       ico:'⚙', col:'#60a5fa'},
+  rip:         {n:'Reinforced Iron Plate',ico:'🛡',col:'#64748b'},
+  stator:      {n:'Stator',      ico:'🔋', col:'#818cf8'},
+  motor:       {n:'Motor',       ico:'⚡', col:'#a78bfa'},
+  plastic:     {n:'Plastic',     ico:'🟡', col:'#fde047'},
+  rubber:      {n:'Rubber',      ico:'⚫', col:'#374151'},
+  space_part:  {n:'Space Elevator Part',ico:'🚀',col:'#e0f2fe'},
+};
+
+// ========== RECIPES ==========
+const RECIPES={
+  smelt_iron:  {machine:'smelter',  in:{iron_ore:1},   out:{iron_ingot:1},  t:3,  pw:10},
+  smelt_copper:{machine:'smelter',  in:{copper_ore:1},  out:{copper_ingot:1},t:3,  pw:10},
+  smelt_stone: {machine:'smelter',  in:{stone:1},       out:{concrete:1},   t:5,  pw:10},
+  make_plate:  {machine:'constructor',in:{iron_ingot:1},out:{iron_plate:1}, t:4,  pw:15},
+  make_rod:    {machine:'constructor',in:{iron_ingot:1},out:{iron_rod:1},   t:4,  pw:15},
+  make_wire:   {machine:'constructor',in:{copper_ingot:1},out:{wire:2},     t:2,  pw:15},
+  make_cable:  {machine:'constructor',in:{wire:2},      out:{cable:1},      t:4,  pw:15},
+  make_rotor:  {machine:'constructor',in:{iron_plate:3,iron_rod:1},out:{rotor:1},t:12,pw:15},
+  make_rip:    {machine:'assembler', in:{iron_plate:3,iron_rod:1},out:{rip:1},  t:16, pw:25},
+  make_stator: {machine:'assembler', in:{wire:8,iron_rod:1},      out:{stator:1},t:12, pw:25},
+  make_motor:  {machine:'assembler', in:{rotor:2,stator:3},       out:{motor:1}, t:20, pw:25},
+  refine_oil:  {machine:'refinery',  in:{crude_oil:3},  out:{plastic:1,rubber:1},t:6,pw:40},
+  space_part:  {machine:'space_elevator',in:{motor:10,rip:20,cable:10},out:{space_part:1},t:120,pw:100},
+};
+
+// ========== BUILDING DEFS ==========
+const BD={
+  miner:      {n:'Miner',       ico:'⛏',w:1,h:1,tier:1,cost:{iron_plate:5},             col:'#7f6040',desc:'Mines ore nodes (1/s)'},
+  smelter:    {n:'Smelter',     ico:'🔥',w:1,h:1,tier:1,cost:{iron_plate:8,stone:4},     col:'#c04410',desc:'Smelts ores to ingots'},
+  constructor:{n:'Constructor', ico:'🔨',w:1,h:1,tier:1,cost:{iron_plate:12,iron_rod:4}, col:'#2060a0',desc:'Crafts basic components'},
+  assembler:  {n:'Assembler',   ico:'🏭',w:2,h:2,tier:2,cost:{rip:8,iron_rod:8,cable:4}, col:'#504870',desc:'2-input assembling'},
+  belt_t1:    {n:'Belt Mk1',    ico:'➡',w:1,h:1,tier:1,cost:{iron_plate:1},              col:'#b07820',desc:'1 item/sec'},
+  belt_t2:    {n:'Belt Mk2',    ico:'⇒',w:1,h:1,tier:2,cost:{iron_plate:1,plastic:1},    col:'#1a5090',desc:'2 items/sec'},
+  splitter:   {n:'Splitter',    ico:'🔀',w:1,h:1,tier:2,cost:{iron_plate:4,iron_rod:2},  col:'#604090',desc:'1→3 round robin'},
+  merger:     {n:'Merger',      ico:'🔃',w:1,h:1,tier:2,cost:{iron_plate:4,iron_rod:2},  col:'#305870',desc:'3→1 merge'},
+  power_pole: {n:'Power Pole',  ico:'🔌',w:1,h:1,tier:1,cost:{iron_rod:4,cable:2},       col:'#e0a020',desc:'Powers 6-tile radius'},
+  power_pole_h:{n:'Heavy Pole', ico:'⚡',w:1,h:1,tier:2,cost:{iron_rod:8,cable:6,concrete:4},col:'#ffd700',desc:'30-tile radius'},
+  coal_gen:   {n:'Coal Gen.',   ico:'🏴',w:2,h:2,tier:1,cost:{iron_plate:10,iron_rod:8,wire:6},col:'#282828',desc:'75MW from coal'},
+  biomass:    {n:'Biomass Burner',ico:'🌿',w:1,h:1,tier:1,cost:{iron_plate:6,iron_rod:4},col:'#1e5020',desc:'30MW from wood (manual)'},
+  storage:    {n:'Storage Box', ico:'📦',w:1,h:1,tier:1,cost:{iron_plate:6,concrete:2},  col:'#5a3c1a',desc:'200 item storage'},
+  storage_ind:{n:'Big Storage', ico:'🏪',w:2,h:2,tier:3,cost:{rip:12,concrete:8},         col:'#3a2c1a',desc:'1000 item storage'},
+  pipe:       {n:'Pipe',        ico:'🟦',w:1,h:1,tier:2,cost:{iron_plate:2},              col:'#1e3a7a',desc:'Transports fluid'},
+  fluid_tank: {n:'Fluid Tank',  ico:'🫙',w:1,h:1,tier:2,cost:{iron_plate:8,concrete:4},  col:'#1a3a6a',desc:'500 fluid capacity'},
+  oil_pump:   {n:'Oil Pump',    ico:'🛢',w:1,h:1,tier:2,cost:{iron_plate:8,iron_rod:6,cable:4},col:'#1a0c00',desc:'Pumps crude oil'},
+  refinery:   {n:'Oil Refinery',ico:'🏗',w:2,h:2,tier:3,cost:{motor:4,rip:6,cable:8},     col:'#1e2a40',desc:'Oil→Plastic+Rubber'},
+  bridge:     {n:'Belt Bridge', ico:'🌉',w:1,h:1,tier:3,cost:{iron_plate:4,cable:2},      col:'#403060',desc:'Cross belts over each other'},
+  research:   {n:'Research Terminal',ico:'🔬',w:2,h:2,tier:1,cost:{iron_plate:20,wire:10,cable:5},col:'#102040',desc:'Unlocks technologies'},
+  space_elev: {n:'Space Elevator',ico:'🚀',w:3,h:3,tier:3,cost:{motor:10,rip:20,cable:10,concrete:30},col:'#08101e',desc:'Win condition'},
+};
+
+// ========== TILE TYPES ==========
+const T={PLAIN:0,ROCK:1,FOREST:2,ORE_IRON:10,ORE_COPPER:11,ORE_COAL:12,ORE_STONE:13,ORE_OIL:14};
+const TCOL={
+  0:'#18201a',1:'#252525',2:'#182210',
+  10:'#2e1a08',11:'#0e1e30',12:'#131313',13:'#272218',14:'#0c0800',
+};
+const ORE_TO_ITEM={
+  [T.ORE_IRON]:'iron_ore',[T.ORE_COPPER]:'copper_ore',
+  [T.ORE_COAL]:'coal',[T.ORE_STONE]:'stone',[T.ORE_OIL]:'crude_oil',
+};
+
+// ========== GAME STATE ==========
+const G={
+  world:null,
+  buildings:{}, belts:{}, beltItems:{}, pipes:{},
+  nextId:1,
+  player:{x:2424,y:2424,vx:0,vy:0},
+  inv:Array(20).fill(null).map(()=>({item:null,n:0})),
+  selSlot:0,
+  cam:{x:2424,y:2424,zoom:1},
+  placing:null, placingRot:0,
+  keys:{},
+  mouse:{wx:0,wy:0,tx:0,ty:0},
+  dragging:false, dragS:{x:0,y:0}, camS:{x:0,y:0},
+  isTouch:false,
+  joy:{on:false,dx:0,dy:0}, joyTouchId:null,
+  longTimer:null, lastTx:0, lastTy:0, touchMoved:false,
+  pinchDist:0, pinchZoom:1,
+  powerProd:0, powerCons:0, powerOK:true,
+  research:{t1:true,t2:false,t3:false},
+  milestones:Array(7).fill(false),
+  stats:{},
+  time:0, day:1,
+  autosaveTimer:0,
+  hmTimer:0, hmHeld:false,
+  minimapTimer:0, hudTimer:0,
+};
+
+// ========== UTILITIES ==========
+const uid=()=>G.nextId++;
+const tileAt=(tx,ty)=>tx<0||ty<0||tx>=C.W||ty>=C.H?-1:G.world[ty*C.W+tx];
+const setTile=(tx,ty,v)=>{G.world[ty*C.W+tx]=v};
+const w2t=(wx,wy)=>({x:Math.floor(wx/C.TILE),y:Math.floor(wy/C.TILE)});
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+
+// ========== WORLD GENERATION ==========
+function genWorld(seed){
+  const rnd=rng32(seed||42);
+  G.world=new Uint8Array(C.W*C.H); // 0=plain
+
+  // Rocky zones
+  for(let i=0;i<18;i++){
+    const cx=5+Math.floor(rnd()*(C.W-10)),cy=5+Math.floor(rnd()*(C.H-10));
+    const r=3+Math.floor(rnd()*5);
+    for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++)
+      if(dx*dx+dy*dy<=r*r&&rnd()>0.25)setTile(cx+dx,cy+dy,T.ROCK);
+  }
+  // Forest zones
+  for(let i=0;i<12;i++){
+    const cx=5+Math.floor(rnd()*(C.W-10)),cy=5+Math.floor(rnd()*(C.H-10));
+    const r=4+Math.floor(rnd()*5);
+    for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++)
+      if(dx*dx+dy*dy<=r*r&&rnd()>0.35)setTile(cx+dx,cy+dy,T.FOREST);
+  }
+
+  function placeOre(type,count,maxR){
+    for(let i=0,a=0;i<count&&a<2000;a++){
+      const tx=5+Math.floor(rnd()*(C.W-10)),ty=5+Math.floor(rnd()*(C.H-10));
+      if(Math.abs(tx-50)<8&&Math.abs(ty-50)<8)continue;
+      const r=1+Math.floor(rnd()*maxR);
+      for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++)
+        if(dx*dx+dy*dy<=r*r)setTile(tx+dx,ty+dy,type);
+      i++;
+    }
+  }
+  placeOre(T.ORE_IRON,14,3); placeOre(T.ORE_COPPER,9,3);
+  placeOre(T.ORE_COAL,12,3); placeOre(T.ORE_STONE,12,3);
+  placeOre(T.ORE_OIL,6,2);
+
+  // Clear spawn
+  for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++)setTile(50+dx,50+dy,T.PLAIN);
+
+  G.player.x=50.5*C.TILE; G.player.y=50.5*C.TILE;
+  G.cam.x=G.player.x; G.cam.y=G.player.y;
+
+  // Starter inventory
+  addInv('wood',30); addInv('iron_ore',50); addInv('iron_plate',20);
+  addInv('iron_rod',15); addInv('cable',10);
+}
+
+// ========== INVENTORY ==========
+function addInv(item,n){
+  for(const s of G.inv)if(s.item===item&&s.n<500){const a=Math.min(n,500-s.n);s.n+=a;n-=a;if(!n)return true}
+  for(const s of G.inv)if(!s.item){s.item=item;s.n=Math.min(n,500);n-=s.n;if(!n)return true}
+  return !n;
+}
+function delInv(item,n){
+  for(const s of G.inv)if(s.item===item){const t=Math.min(s.n,n);s.n-=t;n-=t;if(!s.n)s.item=null;if(!n)return true}
+  return false;
+}
+function countInv(item){let t=0;for(const s of G.inv)if(s.item===item)t+=s.n;return t}
+function canAfford(costs){for(const[k,v]of Object.entries(costs))if(countInv(k)<v)return false;return true}
+function payCost(costs){for(const[k,v]of Object.entries(costs))delInv(k,v)}
+
+// ========== BUILDING HELPERS ==========
+function getBldAt(tx,ty){
+  for(const b of Object.values(G.buildings)){
+    const d=BD[b.type];
+    if(tx>=b.tx&&tx<b.tx+d.w&&ty>=b.ty&&ty<b.ty+d.h)return b;
+  }
+  return null;
+}
+function getBeltAt(tx,ty){for(const b of Object.values(G.belts))if(b.tx===tx&&b.ty===ty)return b;return null}
+function getPipeAt(tx,ty){for(const p of Object.values(G.pipes))if(p.tx===tx&&p.ty===ty)return p;return null}
+function occupied(tx,ty){return getBldAt(tx,ty)||getBeltAt(tx,ty)||getPipeAt(tx,ty)}
+
+function bldBlocked(type,tx,ty){
+  const d=BD[type];
+  for(let dy=0;dy<d.h;dy++)for(let dx=0;dx<d.w;dx++){
+    if(tx+dx<0||ty+dy<0||tx+dx>=C.W||ty+dy>=C.H)return true;
+    if(occupied(tx+dx,ty+dy))return true;
+  }
+  return false;
+}
+
+function placeBuilding(type,tx,ty,rot){
+  const d=BD[type];
+  if(bldBlocked(type,tx,ty)){toast('⛔ Tile blocked!');return null}
+  if(!canAfford(d.cost)){toast('⛔ Not enough materials');return null}
+  payCost(d.cost);
+  const id=uid();
+  const b={id,type,tx,ty,rot:rot||0,
+    ib:{},ob:{},rk:null,cp:0,
+    powered:false,working:false,stalled:false,
+    fuelBuf:0,storageItems:null,fluidBuf:0,fluidType:null
+  };
+  if(type==='storage'||type==='storage_ind')b.storageItems={};
+  // Auto-assign sole recipe
+  const myR=Object.entries(RECIPES).filter(([,r])=>r.machine===type);
+  if(myR.length===1)b.rk=myR[0][0];
+  G.buildings[id]=b;
+  updatePower();
+  return b;
+}
+
+function removeBuilding(id){
+  const b=G.buildings[id];if(!b)return;
+  const d=BD[b.type];
+  for(const[k,v]of Object.entries(d.cost))addInv(k,Math.floor(v*0.8));
+  delete G.buildings[id];
+  updatePower();
+}
+
+function placeBelt(tx,ty,rot,tier){
+  if(occupied(tx,ty)){toast('⛔ Tile blocked!');return null}
+  const cost=tier===2?{iron_plate:1,plastic:1}:{iron_plate:1};
+  if(!canAfford(cost)){toast('⛔ Not enough materials');return null}
+  payCost(cost);
+  const id=uid();
+  G.belts[id]={id,tx,ty,rot,tier:tier||1};
+  G.beltItems[id]=[];
+  return G.belts[id];
+}
+
+function removeBelt(id){
+  const b=G.belts[id];if(!b)return;
+  addInv('iron_plate',1);if(b.tier===2)addInv('plastic',1);
+  delete G.belts[id];delete G.beltItems[id];
+}
+
+function placePipe(tx,ty,rot){
+  if(occupied(tx,ty)){toast('⛔ Tile blocked!');return null}
+  if(!canAfford({iron_plate:2})){toast('⛔ Not enough materials');return null}
+  payCost({iron_plate:2});
+  const id=uid();
+  G.pipes[id]={id,tx,ty,rot,fluidType:null,amount:0};
+  return G.pipes[id];
+}
+
+// ========== POWER NETWORK ==========
+function updatePower(){
+  const poles=Object.values(G.buildings).filter(b=>b.type==='power_pole'||b.type==='power_pole_h');
+  for(const b of Object.values(G.buildings))b.powered=false;
+  for(const pole of poles){
+    const rng=pole.type==='power_pole_h'?C.POLE_H_RANGE:C.POLE_RANGE;
+    const pcx=pole.tx+0.5,pcy=pole.ty+0.5;
+    pole.powered=true;
+    for(const b of Object.values(G.buildings)){
+      if(b.type==='power_pole'||b.type==='power_pole_h')continue;
+      const d=BD[b.type];
+      const bcx=b.tx+d.w/2,bcy=b.ty+d.h/2;
+      if(Math.sqrt((pcx-bcx)**2+(pcy-bcy)**2)<=rng)b.powered=true;
+    }
+  }
+}
+
+// ========== DIRECTION HELPERS ==========
+const DIRS=[{dx:0,dy:-1},{dx:1,dy:0},{dx:0,dy:1},{dx:-1,dy:0}]; // N E S W
+
+// ========== BUILDING TICK ==========
+function tickBuildings(dt){
+  let prod=0,cons=0;
+
+  for(const b of Object.values(G.buildings)){
+    const bt=b.type;
+
+    // Generators
+    if(bt==='coal_gen'){
+      b.ib.coal=b.ib.coal||0;
+      if(b.ib.coal>0){b.ib.coal-=dt*0.5;if(b.ib.coal<0)b.ib.coal=0;b.working=true;prod+=75}
+      else b.working=false;
+      continue;
+    }
+    if(bt==='biomass'){
+      b.ib.wood=b.ib.wood||0;
+      if(b.ib.wood>0){b.ib.wood-=dt*0.2;if(b.ib.wood<0)b.ib.wood=0;b.working=true;prod+=30}
+      else b.working=false;
+      continue;
+    }
+    if(bt==='power_pole'||bt==='power_pole_h'){b.working=true;continue}
+
+    // Miner
+    if(bt==='miner'){
+      const tile=tileAt(b.tx,b.ty);
+      const ore=ORE_TO_ITEM[tile];
+      if(!ore){b.working=false;continue}
+      b.ib[ore]=b.ib[ore]||0;
+      if((b.ob[ore]||0)<10){
+        b.ob[ore]=(b.ob[ore]||0)+C.MINER_RATE*dt;
+        b.working=true;b.stalled=false;cons+=5;
+      }else{b.stalled=true;b.working=false}
+      continue;
+    }
+
+    // Oil pump
+    if(bt==='oil_pump'){
+      if(!b.powered){b.working=false;continue}
+      const tile=tileAt(b.tx,b.ty);
+      if(tile!==T.ORE_OIL){b.working=false;continue}
+      b.fluidBuf=(b.fluidBuf||0)+C.MINER_RATE*dt;
+      if(b.fluidBuf>100)b.fluidBuf=100;
+      b.fluidType='crude_oil';b.working=true;cons+=10;
+      continue;
+    }
+
+    // Storage
+    if(bt==='storage'||bt==='storage_ind'){b.working=true;b.stalled=false;continue}
+    if(bt==='research'||bt==='space_elev'){b.powered=true;b.working=true;continue}
+
+    // Processing machines
+    if(bt==='smelter'||bt==='constructor'||bt==='assembler'||bt==='refinery'){
+      if(!b.powered){b.working=false;b.stalled=false;continue}
+      const rec=b.rk?RECIPES[b.rk]:null;
+      if(!rec){b.working=false;continue}
+      cons+=rec.pw;
+      // Check output space
+      let outFull=false;
+      for(const[it]of Object.entries(rec.out)){
+        b.ob[it]=b.ob[it]||0;
+        if(b.ob[it]>=20){outFull=true;break}
+      }
+      if(outFull){b.stalled=true;b.working=false;continue}
+      // Check inputs
+      let hasIn=true;
+      for(const[it,n]of Object.entries(rec.in)){
+        b.ib[it]=b.ib[it]||0;
+        if(b.ib[it]<n){hasIn=false;break}
+      }
+      if(!hasIn){b.stalled=true;b.working=false;b.cp=0;continue}
+      // Craft progress
+      b.stalled=false;b.working=true;
+      b.cp=(b.cp||0)+dt;
+      if(b.cp>=rec.t){
+        b.cp=0;
+        for(const[it,n]of Object.entries(rec.in))b.ib[it]-=n;
+        for(const[it,n]of Object.entries(rec.out)){
+          b.ob[it]=(b.ob[it]||0)+n;
+          G.stats[it]=(G.stats[it]||0)+n;
+        }
+      }
+    }
+  }
+
+  G.powerProd=prod; G.powerCons=cons;
+  G.powerOK=prod>=cons||cons===0;
+}
+
+// ========== BELT TICK ==========
+function tickBelts(dt){
+  for(const belt of Object.values(G.belts)){
+    const rate=belt.tier===2?C.BELT_T2:C.BELT_T1;
+    const items=G.beltItems[belt.id];
+    if(!items)continue;
+
+    // Advance items
+    for(const item of items)item.p+=rate*dt;
+
+    // Transfer completed items
+    const dir=DIRS[belt.rot];
+    const nx=belt.tx+dir.dx,ny=belt.ty+dir.dy;
+
+    const ready=items.filter(i=>i.p>=1);
+    const keep=items.filter(i=>i.p<1);
+
+    for(const item of ready){
+      const nb=getBeltAt(nx,ny);
+      if(nb){
+        const ni=G.beltItems[nb.id];
+        if(ni&&ni.length<10){ni.push({item:item.item,p:0});continue}
+        else{keep.push({item:item.item,p:0.97});continue}
+      }
+      const bld=getBldAt(nx,ny);
+      if(bld){
+        if(bld.type==='storage'||bld.type==='storage_ind'){
+          bld.storageItems=bld.storageItems||{};
+          const cap=bld.type==='storage_ind'?1000:200;
+          const tot=Object.values(bld.storageItems).reduce((a,b)=>a+b,0);
+          if(tot<cap){bld.storageItems[item.item]=(bld.storageItems[item.item]||0)+1}
+          else keep.push({item:item.item,p:0.97});
+          continue;
+        }
+        // Machine input
+        const rec=bld.rk?RECIPES[bld.rk]:null;
+        const isCoalGen=bld.type==='coal_gen'&&item.item==='coal';
+        const isBiomass=bld.type==='biomass'&&item.item==='wood';
+        if(isCoalGen){bld.ib.coal=(bld.ib.coal||0)+1;continue}
+        if(isBiomass){bld.ib.wood=(bld.ib.wood||0)+1;continue}
+        if(rec&&rec.in[item.item]!==undefined){
+          bld.ib[item.item]=bld.ib[item.item]||0;
+          if(bld.ib[item.item]<20){bld.ib[item.item]++;continue}
+          else{keep.push({item:item.item,p:0.97});continue}
+        }
+        // Pipe input for refinery
+        if(bld.type==='refinery'&&item.item==='crude_oil'){
+          bld.ib.crude_oil=(bld.ib.crude_oil||0)+1;continue;
+        }
+      }
+      // Drop item (no valid output)
+    }
+    G.beltItems[belt.id]=keep;
+
+    // Pull from upstream building output buffer
+    if(items.length<10){
+      const udir=DIRS[(belt.rot+2)%4]; // opposite direction = upstream
+      const ub=getBldAt(belt.tx+udir.dx,belt.ty+udir.dy);
+      if(ub&&ub.ob){
+        // Output ports: check if this belt is on the output side of the building
+        // Simplified: any adjacent building can feed this belt
+        for(const[it,cnt]of Object.entries(ub.ob)){
+          if(cnt>=1){
+            ub.ob[it]-=1;
+            if(ub.ob[it]<0)ub.ob[it]=0;
+            G.beltItems[belt.id].push({item:it,p:0});
+            break;
+          }
+        }
+      }
+      // Pull from storage
+      const us=getBldAt(belt.tx+udir.dx,belt.ty+udir.dy);
+      if(us&&(us.type==='storage'||us.type==='storage_ind')&&us.storageItems){
+        for(const[it,cnt]of Object.entries(us.storageItems)){
+          if(cnt>=1){us.storageItems[it]--;G.beltItems[belt.id].push({item:it,p:0});break}
+        }
+      }
+    }
+  }
+}
+
+// ========== PIPE TICK ==========
+function tickPipes(dt){
+  for(const pipe of Object.values(G.pipes)){
+    // Pull from connected oil pump
+    const dir=DIRS[pipe.rot];
+    const ubld=getBldAt(pipe.tx-dir.dx,pipe.ty-dir.dy);
+    if(ubld&&ubld.type==='oil_pump'&&ubld.fluidBuf>0){
+      const transfer=Math.min(ubld.fluidBuf,dt*5);
+      if(!pipe.fluidType||pipe.fluidType==='crude_oil'){
+        pipe.fluidType='crude_oil';
+        pipe.amount=(pipe.amount||0)+transfer;
+        ubld.fluidBuf-=transfer;
+      }
+    }
+    // Push to refinery
+    const dbld=getBldAt(pipe.tx+dir.dx,pipe.ty+dir.dy);
+    if(dbld&&dbld.type==='refinery'&&pipe.amount>0&&pipe.fluidType){
+      const transfer=Math.min(pipe.amount,dt*3);
+      dbld.ib[pipe.fluidType]=(dbld.ib[pipe.fluidType]||0)+transfer;
+      pipe.amount-=transfer;
+      if(pipe.amount<0)pipe.amount=0;
+    }
+    if(pipe.amount>500)pipe.amount=500;
+  }
+}
+
+// ========== RESEARCH ==========
+const RTIERS={
+  t2:{cost:{rip:50,rotor:25},name:'Tier 2 Research'},
+  t3:{cost:{motor:50,plastic:30,rubber:30},name:'Tier 3 Research'},
+};
+function doResearch(k){
+  const t=RTIERS[k];if(!t)return;
+  if(G.research[k]){toast('Already unlocked!');return}
+  if(!canAfford(t.cost)){
+    let msg='Need: ';
+    for(const[it,n]of Object.entries(t.cost))msg+=`${n}x ${it} `;
+    toast('⛔ '+msg); return;
+  }
+  payCost(t.cost);
+  G.research[k]=true;
+  toast('✅ '+t.name+' Complete!');
+  updateBuildMenu();
+  updateResearchUI();
+  checkMilestones();
+}
+function unlocked(type){const d=BD[type];return d.tier===1?G.research.t1:d.tier===2?G.research.t2:G.research.t3}
+
+// ========== MILESTONES ==========
+const MDEFS=[
+  {text:'Produce first Iron Ingot',      check:()=>(G.stats.iron_ingot||0)>=1},
+  {text:'Build automated Smelter',       check:()=>Object.values(G.buildings).some(b=>b.type==='smelter'&&b.working)},
+  {text:'Complete Tier 2 Research',      check:()=>G.research.t2},
+  {text:'Produce 100 Rotors',            check:()=>(G.stats.rotor||0)>=100},
+  {text:'Complete Tier 3 Research',      check:()=>G.research.t3},
+  {text:'Produce 50 Motors',             check:()=>(G.stats.motor||0)>=50},
+  {text:'Ship Space Elevator Part 🚀',   check:()=>(G.stats.space_part||0)>=1},
+];
+function checkMilestones(){
+  for(let i=0;i<MDEFS.length;i++){
+    if(!G.milestones[i]&&MDEFS[i].check()){
+      G.milestones[i]=true;
+      toast('🏆 Milestone: '+MDEFS[i].text);
+    }
+  }
+}
+
+// ========== TOAST ==========
+function toast(msg){
+  const el=document.getElementById('notifs');
+  const t=document.createElement('div');
+  t.className='toast';t.textContent=msg;
+  el.appendChild(t);
+  setTimeout(()=>{if(t.parentNode)t.parentNode.removeChild(t)},3200);
+}
+
+// ========== CANVAS + CAMERA ==========
+const CV=document.getElementById('canvas');
+const CTX=CV.getContext('2d');
+function resizeCanvas(){CV.width=window.innerWidth;CV.height=window.innerHeight}
+window.addEventListener('resize',resizeCanvas);
+resizeCanvas();
+
+const w2s=(wx,wy)=>{const z=G.cam.zoom;return{x:(wx-G.cam.x)*z+CV.width/2,y:(wy-G.cam.y)*z+CV.height/2}};
+const s2w=(sx,sy)=>{const z=G.cam.zoom;return{x:(sx-CV.width/2)/z+G.cam.x,y:(sy-CV.height/2)/z+G.cam.y}};
+function viewBounds(){
+  const z=G.cam.zoom;
+  const hw=CV.width/2/z,hh=CV.height/2/z;
+  return{
+    x0:Math.max(0,Math.floor((G.cam.x-hw)/C.TILE)),
+    y0:Math.max(0,Math.floor((G.cam.y-hh)/C.TILE)),
+    x1:Math.min(C.W-1,Math.ceil((G.cam.x+hw)/C.TILE)),
+    y1:Math.min(C.H-1,Math.ceil((G.cam.y+hh)/C.TILE)),
+  };
+}
+
+// ========== RENDER ==========
+function renderTiles(vb,z){
+  const ts=C.TILE*z;
+  for(let ty=vb.y0;ty<=vb.y1;ty++){
+    for(let tx=vb.x0;tx<=vb.x1;tx++){
+      const tile=tileAt(tx,ty);
+      const {x:sx,y:sy}=w2s(tx*C.TILE,ty*C.TILE);
+      CTX.fillStyle=TCOL[tile]||TCOL[0];
+      CTX.fillRect(sx,sy,ts+0.5,ts+0.5);
+
+      if(z>0.35){
+        if(tile>=T.ORE_IRON){
+          const oc={[T.ORE_IRON]:'#c06030',[T.ORE_COPPER]:'#3070d0',
+            [T.ORE_COAL]:'#444',[T.ORE_STONE]:'#998060',[T.ORE_OIL]:'#503010'};
+          CTX.globalAlpha=0.45;
+          CTX.fillStyle=oc[tile]||'#888';
+          for(let i=0;i<4;i++){
+            const ox=((tx*11+ty*7+i*17)%9)*ts*0.08;
+            const oy=((tx*7+ty*11+i*13)%9)*ts*0.08;
+            CTX.beginPath();CTX.arc(sx+ox+ts*0.2,sy+oy+ts*0.2,ts*0.07,0,Math.PI*2);CTX.fill();
+          }
+          CTX.globalAlpha=1;
+        }
+        if(tile===T.FOREST){
+          CTX.fillStyle='#245520';
+          CTX.beginPath();CTX.arc(sx+ts/2,sy+ts/2,ts*0.32,0,Math.PI*2);CTX.fill();
+          CTX.fillStyle='#3a7030';
+          CTX.beginPath();CTX.arc(sx+ts*0.42,sy+ts*0.42,ts*0.18,0,Math.PI*2);CTX.fill();
+        }
+      }
+    }
+  }
+  // Grid lines
+  if(z>0.55){
+    CTX.strokeStyle='rgba(255,255,255,0.035)';CTX.lineWidth=0.5;
+    for(let tx=vb.x0;tx<=vb.x1+1;tx++){
+      const {x}=w2s(tx*C.TILE,0);
+      CTX.beginPath();CTX.moveTo(x,0);CTX.lineTo(x,CV.height);CTX.stroke();
+    }
+    for(let ty=vb.y0;ty<=vb.y1+1;ty++){
+      const {y}=w2s(0,ty*C.TILE);
+      CTX.beginPath();CTX.moveTo(0,y);CTX.lineTo(CV.width,y);CTX.stroke();
+    }
+  }
+}
+
+function renderBelt(belt,time){
+  const z=G.cam.zoom;
+  const {x:sx,y:sy}=w2s(belt.tx*C.TILE,belt.ty*C.TILE);
+  const ts=C.TILE*z;
+  // Base
+  CTX.fillStyle=belt.tier===2?'#121e36':'#2a1e08';
+  CTX.fillRect(sx,sy,ts,ts);
+  // Track marks
+  CTX.fillStyle=belt.tier===2?'#1a2e50':'#3a2c0a';
+  CTX.fillRect(sx+ts*0.1,sy+ts*0.1,ts*0.8,ts*0.8);
+  // Animated arrows
+  const rot=belt.rot;
+  CTX.save();
+  CTX.translate(sx+ts/2,sy+ts/2);
+  CTX.rotate(rot*Math.PI/2);
+  CTX.fillStyle=belt.tier===2?'#2563eb':'#d97706';
+  const spd=belt.tier===2?2:1;
+  const off=((time*spd)%1);
+  for(let i=0;i<3;i++){
+    const p=(-0.5+((i/3+off)%1));
+    const py=p*ts;
+    CTX.globalAlpha=0.5+0.4*Math.abs(Math.cos(i*2.1));
+    CTX.beginPath();
+    CTX.moveTo(-ts*0.2,py);CTX.lineTo(0,py-ts*0.12);CTX.lineTo(ts*0.2,py);
+    CTX.lineWidth=Math.max(1,z);CTX.strokeStyle=CTX.fillStyle;CTX.stroke();
+  }
+  CTX.globalAlpha=1;
+  CTX.restore();
+  // Items on belt
+  const items=G.beltItems[belt.id]||[];
+  const dir=DIRS[belt.rot];
+  for(const item of items){
+    const px=sx+ts/2+dir.dx*(item.p-0.5)*ts;
+    const py=sy+ts/2+dir.dy*(item.p-0.5)*ts;
+    const idef=ITEMS[item.item];
+    if(!idef)continue;
+    const r=Math.max(3,ts*0.17);
+    CTX.fillStyle=idef.col;
+    CTX.beginPath();CTX.arc(px,py,r,0,Math.PI*2);CTX.fill();
+    CTX.strokeStyle='rgba(255,255,255,0.3)';CTX.lineWidth=0.5;CTX.stroke();
+    if(z>0.65&&r>5){
+      CTX.font=`${r*1.4}px sans-serif`;CTX.textAlign='center';CTX.textBaseline='middle';
+      CTX.fillText(idef.ico.slice(0,2),px,py);
+    }
+  }
+  CTX.strokeStyle='#1a1a1a';CTX.lineWidth=0.5;CTX.strokeRect(sx,sy,ts,ts);
+}
+
+function renderBuilding(b){
+  const z=G.cam.zoom;
+  const d=BD[b.type];
+  const {x:sx,y:sy}=w2s(b.tx*C.TILE,b.ty*C.TILE);
+  const bw=d.w*C.TILE*z,bh=d.h*C.TILE*z;
+
+  // Shadow
+  CTX.fillStyle='rgba(0,0,0,0.3)';
+  CTX.fillRect(sx+3*z,sy+3*z,bw,bh);
+
+  // Base
+  CTX.fillStyle=d.col;
+  CTX.globalAlpha=0.9;
+  CTX.fillRect(sx,sy,bw,bh);
+  CTX.globalAlpha=1;
+
+  // State overlay
+  if(b.working){CTX.fillStyle='rgba(74,222,128,0.08)';CTX.fillRect(sx,sy,bw,bh)}
+  else if(b.stalled){CTX.fillStyle='rgba(251,146,60,0.1)';CTX.fillRect(sx,sy,bw,bh)}
+
+  // Border
+  const needsPower=b.type!=='power_pole'&&b.type!=='power_pole_h'&&
+    b.type!=='coal_gen'&&b.type!=='biomass'&&b.type!=='miner'&&
+    b.type!=='storage'&&b.type!=='storage_ind'&&b.type!=='research'&&b.type!=='space_elev';
+  let bc='#1a2a3a';
+  if(!b.powered&&needsPower)bc='#f87171';
+  else if(b.working)bc='#4ade80';
+  else if(b.stalled)bc='#fb923c';
+  CTX.strokeStyle=bc;CTX.lineWidth=Math.max(1,z*1.2);
+  CTX.strokeRect(sx,sy,bw,bh);
+
+  // Icon
+  const iconSz=Math.max(10,Math.min(bw,bh)*0.52);
+  CTX.font=`${iconSz}px sans-serif`;
+  CTX.textAlign='center';CTX.textBaseline='middle';
+  CTX.fillText(d.ico,sx+bw/2,sy+bh/2);
+
+  // No-power warning
+  if(!b.powered&&needsPower&&z>0.4){
+    CTX.font=`${10*z}px sans-serif`;CTX.textAlign='center';CTX.textBaseline='top';
+    CTX.fillText('⚡',sx+bw-8*z,sy+2*z);
+  }
+
+  // Progress bar
+  if(b.working&&b.rk){
+    const rec=RECIPES[b.rk];
+    const prog=Math.min(1,(b.cp||0)/rec.t);
+    const bary=sy+bh-5*z;
+    CTX.fillStyle='#080e14';CTX.fillRect(sx+2,bary,bw-4,4*z);
+    CTX.fillStyle='#4ade80';CTX.fillRect(sx+2,bary,(bw-4)*prog,4*z);
+  }
+
+  // Direction indicator for miner
+  if(b.type==='miner'&&z>0.5){
+    const dir=DIRS[b.rot||0];
+    CTX.fillStyle='#4ade80';
+    CTX.font=`${8*z}px Courier New`;
+    CTX.textAlign='center';CTX.textBaseline='middle';
+    CTX.fillText('▶',sx+bw/2+dir.dx*bw*0.38,sy+bh/2+dir.dy*bh*0.38);
+  }
+
+  // Storage: show item count
+  if((b.type==='storage'||b.type==='storage_ind')&&b.storageItems&&z>0.5){
+    const tot=Object.values(b.storageItems).reduce((a,c)=>a+c,0);
+    if(tot>0){
+      CTX.fillStyle='#94a3b8';CTX.font=`${9*z}px Courier New`;
+      CTX.textAlign='center';CTX.textBaseline='bottom';
+      CTX.fillText(tot,sx+bw/2,sy+bh-1);
+    }
+  }
+}
+
+function renderPipe(pipe){
+  const z=G.cam.zoom;
+  const {x:sx,y:sy}=w2s(pipe.tx*C.TILE,pipe.ty*C.TILE);
+  const ts=C.TILE*z;
+  CTX.fillStyle='#0e1a30';CTX.fillRect(sx,sy,ts,ts);
+  // Pipe body
+  CTX.fillStyle='#1a3060';
+  const pipeW=ts*0.35;
+  const dir=DIRS[pipe.rot];
+  // Center circle
+  CTX.beginPath();CTX.arc(sx+ts/2,sy+ts/2,ts*0.2,0,Math.PI*2);CTX.fill();
+  // Line toward output
+  CTX.fillRect(sx+ts/2-pipeW/2+dir.dx*ts*0.1,sy+ts/2-pipeW/2+dir.dy*ts*0.1,
+    Math.abs(dir.dx)*ts*0.4+pipeW*(1-Math.abs(dir.dx)),
+    Math.abs(dir.dy)*ts*0.4+pipeW*(1-Math.abs(dir.dy)));
+  // Fluid fill indicator
+  if(pipe.fluidType&&pipe.amount>0){
+    const pct=pipe.amount/500;
+    CTX.fillStyle='rgba(30,80,180,0.6)';
+    CTX.beginPath();CTX.arc(sx+ts/2,sy+ts/2,ts*0.18*pct,0,Math.PI*2);CTX.fill();
+  }
+  CTX.strokeStyle='#0c1420';CTX.lineWidth=0.5;CTX.strokeRect(sx,sy,ts,ts);
+}
+
+function renderPlayer(){
+  const {x:sx,y:sy}=w2s(G.player.x,G.player.y);
+  const z=G.cam.zoom;
+  const r=13*z;
+  // Shadow
+  CTX.fillStyle='rgba(0,0,0,0.25)';
+  CTX.beginPath();CTX.ellipse(sx+r*0.2,sy+r*0.3,r,r*0.4,0,0,Math.PI*2);CTX.fill();
+  // Body
+  CTX.fillStyle='#0284c7';
+  CTX.beginPath();CTX.arc(sx,sy,r,0,Math.PI*2);CTX.fill();
+  CTX.fillStyle='#38bdf8';
+  CTX.beginPath();CTX.arc(sx,sy,r*0.65,0,Math.PI*2);CTX.fill();
+  // Visor
+  CTX.fillStyle='rgba(224,242,254,0.9)';
+  CTX.beginPath();CTX.ellipse(sx,sy-r*0.1,r*0.38,r*0.26,0,0,Math.PI*2);CTX.fill();
+  // Movement dot
+  if(Math.abs(G.player.vx)>1||Math.abs(G.player.vy)>1){
+    const ang=Math.atan2(G.player.vy,G.player.vx);
+    CTX.fillStyle='#e0f2fe';
+    CTX.beginPath();
+    CTX.arc(sx+Math.cos(ang)*r*0.78,sy+Math.sin(ang)*r*0.78,r*0.22,0,Math.PI*2);
+    CTX.fill();
+  }
+}
+
+function renderGhost(){
+  if(!G.placing)return;
+  const d=BD[G.placing];
+  const tx=G.mouse.tx,ty=G.mouse.ty;
+  const blocked=bldBlocked(G.placing,tx,ty);
+  const {x:sx,y:sy}=w2s(tx*C.TILE,ty*C.TILE);
+  const z=G.cam.zoom;
+  const bw=d.w*C.TILE*z,bh=d.h*C.TILE*z;
+  CTX.fillStyle=blocked?'rgba(248,113,113,0.25)':'rgba(74,222,128,0.22)';
+  CTX.fillRect(sx,sy,bw,bh);
+  CTX.strokeStyle=blocked?'#f87171':'#4ade80';
+  CTX.lineWidth=1.5;CTX.setLineDash([4,3]);
+  CTX.strokeRect(sx,sy,bw,bh);CTX.setLineDash([]);
+  const iconSz=Math.max(10,Math.min(bw,bh)*0.5);
+  CTX.font=`${iconSz}px sans-serif`;
+  CTX.textAlign='center';CTX.textBaseline='middle';
+  CTX.fillText(d.ico,sx+bw/2,sy+bh/2);
+  // Rotation indicator
+  if(G.placing==='belt_t1'||G.placing==='belt_t2'||G.placing==='miner'||G.placing==='pipe'){
+    const dir=DIRS[G.placingRot];
+    CTX.fillStyle=blocked?'#f87171':'#4ade80';
+    CTX.font=`${10*z}px Courier New`;
+    CTX.textAlign='center';CTX.textBaseline='middle';
+    CTX.fillText('▶',sx+bw/2+dir.dx*bw*0.45,sy+bh/2+dir.dy*bh*0.45);
+  }
+}
+
+function render(time){
+  CTX.clearRect(0,0,CV.width,CV.height);
+  // Background fill
+  CTX.fillStyle='#080b0e';CTX.fillRect(0,0,CV.width,CV.height);
+  const vb=viewBounds();
+  const z=G.cam.zoom;
+
+  renderTiles(vb,z);
+
+  // Pipes
+  for(const p of Object.values(G.pipes)){
+    const{x:sx,y:sy}=w2s(p.tx*C.TILE,p.ty*C.TILE);
+    if(sx<-C.TILE*z||sx>CV.width+C.TILE*z||sy<-C.TILE*z||sy>CV.height+C.TILE*z)continue;
+    renderPipe(p);
+  }
+  // Belts
+  for(const b of Object.values(G.belts)){
+    const{x:sx,y:sy}=w2s(b.tx*C.TILE,b.ty*C.TILE);
+    if(sx<-C.TILE*z||sx>CV.width+C.TILE*z||sy<-C.TILE*z||sy>CV.height+C.TILE*z)continue;
+    renderBelt(b,time/1000);
+  }
+  // Buildings
+  for(const b of Object.values(G.buildings)){
+    const d=BD[b.type];
+    const{x:sx,y:sy}=w2s(b.tx*C.TILE,b.ty*C.TILE);
+    const bw=d.w*C.TILE*z,bh=d.h*C.TILE*z;
+    if(sx<-bw||sx>CV.width||sy<-bh||sy>CV.height)continue;
+    renderBuilding(b);
+  }
+  renderPlayer();
+  renderGhost();
+}
+
+// ========== MINIMAP ==========
+function drawMinimap(){
+  const mc=document.getElementById('mmcanvas');
+  const mc2=mc.getContext('2d');
+  const MW=120,MH=120;
+  const sx=MW/C.W,sy=MH/C.H;
+  mc2.fillStyle='#080b0e';mc2.fillRect(0,0,MW,MH);
+  // Tiles (sampled)
+  for(let ty=0;ty<C.H;ty+=2){for(let tx=0;tx<C.W;tx+=2){
+    mc2.fillStyle=TCOL[tileAt(tx,ty)]||TCOL[0];
+    mc2.fillRect(tx*sx,ty*sy,sx*2+0.5,sy*2+0.5);
+  }}
+  // Buildings
+  for(const b of Object.values(G.buildings)){
+    const d=BD[b.type];
+    mc2.fillStyle=d.col;
+    mc2.fillRect(b.tx*sx,b.ty*sy,d.w*sx+1,d.h*sy+1);
+  }
+  // Player
+  mc2.fillStyle='#7dd3fc';
+  mc2.beginPath();mc2.arc(G.player.x/C.TILE*sx,G.player.y/C.TILE*sy,2,0,Math.PI*2);mc2.fill();
+  // Camera rect
+  const z=G.cam.zoom;
+  const hw=CV.width/2/z/C.TILE*sx,hh=CV.height/2/z/C.TILE*sy;
+  const cx=G.cam.x/C.TILE*sx,cy=G.cam.y/C.TILE*sy;
+  mc2.strokeStyle='rgba(125,211,252,0.45)';mc2.lineWidth=1;
+  mc2.strokeRect(cx-hw,cy-hh,hw*2,hh*2);
+}
+
+// ========== HUD UPDATES ==========
+function updateInvHUD(){
+  const bar=document.getElementById('invbar');bar.innerHTML='';
+  for(let i=0;i<20;i++){
+    const s=G.inv[i]||{item:null,n:0};
+    const d=s.item?ITEMS[s.item]:null;
+    const el=document.createElement('div');
+    el.className='islot'+(i===G.selSlot?' sel':'');
+    el.innerHTML=`
+      <div class="islot-num">${i<9?i+1:i===9?0:''}</div>
+      <div class="iico">${d?d.ico:''}</div>
+      <div class="icnt">${s.n>0?s.n:''}</div>
+      <div class="iname">${d?d.n:''}</div>
+    `;
+    el.addEventListener('click',()=>{G.selSlot=i;updateInvHUD()});
+    bar.appendChild(el);
+  }
+}
+
+function updateBuildMenu(){
+  const menu=document.getElementById('bmenu');menu.innerHTML='';
+  const cats=[
+    {label:'⛏ Extraction',types:['miner','oil_pump']},
+    {label:'⚙ Processing',types:['smelter','constructor','assembler','refinery','space_elev']},
+    {label:'➡ Logistics',types:['belt_t1','belt_t2','splitter','merger','bridge','pipe','fluid_tank']},
+    {label:'⚡ Power',types:['coal_gen','biomass','power_pole','power_pole_h']},
+    {label:'📦 Storage',types:['storage','storage_ind','research']},
+  ];
+  for(const cat of cats){
+    const lbl=document.createElement('div');lbl.className='bcat';lbl.textContent=cat.label;menu.appendChild(lbl);
+    for(const type of cat.types){
+      const d=BD[type];if(!d)continue;
+      const u=unlocked(type);
+      const el=document.createElement('div');
+      el.className='bitem'+(u?'':' locked')+(G.placing===type?' sel':'');
+      el.innerHTML=`<div class="bico">${d.ico}</div><div class="bname">${d.n}</div>`;
+      el.title=d.desc+(u?'':`\n[Tier ${d.tier} — LOCKED]`);
+      if(u)el.addEventListener('click',()=>{
+        G.placing=type;
+        document.querySelectorAll('.bitem').forEach(e=>e.classList.remove('sel'));
+        el.classList.add('sel');
+        if(G.isTouch)document.getElementById('bmenu').classList.remove('open');
+        toast(`Placing: ${d.n} · R=rotate · Right-click=remove`);
+        updateBuildMenu();
+      });
+      menu.appendChild(el);
+    }
+  }
+}
+
+function updatePowerHUD(){
+  const el=document.getElementById('power-txt');
+  const p=Math.round(G.powerProd),c=Math.round(G.powerCons);
+  el.textContent=`⚡ ${p}/${c} MW`;
+  el.className=p>=c?'pok':p>c*0.6?'pwarn':'pbad';
+}
+
+function updateResearchUI(){
+  const body=document.getElementById('research-body');body.innerHTML='';
+  const tiers=[
+    {k:'t1',name:'Tier 1 — Foundation',unlocked:true,bldTypes:Object.entries(BD).filter(([,b])=>b.tier===1)},
+    {k:'t2',name:'Tier 2 — Industrial',unlocked:G.research.t2,bldTypes:Object.entries(BD).filter(([,b])=>b.tier===2)},
+    {k:'t3',name:'Tier 3 — Advanced',unlocked:G.research.t3,bldTypes:Object.entries(BD).filter(([,b])=>b.tier===3)},
+  ];
+  for(const tier of tiers){
+    const div=document.createElement('div');div.className='rtier';
+    let html=`<div class="rtitle">${tier.name}</div>`;
+    const builds=tier.bldTypes.map(([,b])=>`${b.ico} ${b.n}`).join(', ');
+    if(tier.unlocked){
+      html+=`<div class="ritem done"><div class="rn">✅ Unlocked</div><div class="rc">${builds}</div></div>`;
+    }else{
+      const rt=RTIERS[tier.k];
+      let costStr='';
+      if(rt){
+        for(const[k,v]of Object.entries(rt.cost)){
+          const have=countInv(k);
+          costStr+=`<span style="color:${have>=v?'#4ade80':'#f87171'}">${ITEMS[k]?.ico} ${k}: ${have}/${v}</span> `;
+        }
+      }
+      html+=`<div class="ritem"><div class="rn">${tier.name}</div>
+        <div class="rc">Buildings: ${builds}</div>
+        <div class="rc" style="margin-top:4px">Cost: ${costStr}</div>
+        <button class="rbtn" onclick="doResearch('${tier.k}')">🔬 Research</button>
+      </div>`;
+    }
+    div.innerHTML=html;body.appendChild(div);
+  }
+}
+
+function updateMilestonesPanel(){
+  const p=document.getElementById('milestones-panel');
+  p.innerHTML='<div style="font-size:12px;color:#7dd3fc;margin-bottom:6px;">🏆 Milestones</div>';
+  for(let i=0;i<MDEFS.length;i++){
+    const el=document.createElement('div');
+    el.className='mitem'+(G.milestones[i]?' done':'');
+    el.textContent=MDEFS[i].text;
+    p.appendChild(el);
+  }
+}
+
+// ========== RECIPE MODAL ==========
+function openModal(title,html){
+  document.getElementById('modal-title').textContent=title;
+  document.getElementById('modal-body').innerHTML=html;
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal(){document.getElementById('modal').classList.remove('open')}
+
+function openRecipeSelect(bld){
+  const myR=Object.entries(RECIPES).filter(([,r])=>r.machine===bld.type);
+  if(!myR.length){toast('No recipes for this machine');return}
+  if(myR.length===1){bld.rk=myR[0][0];toast(`Recipe: ${myR[0][0]}`);return}
+  let html='';
+  for(const[key,rec]of myR){
+    const ins=Object.entries(rec.in).map(([i,n])=>`${n}× ${ITEMS[i]?.n||i}`).join(', ');
+    const outs=Object.entries(rec.out).map(([i,n])=>`${n}× ${ITEMS[i]?.n||i}`).join(', ');
+    const sel=bld.rk===key?'sel':'';
+    html+=`<div class="mopt ${sel}" onclick="G.buildings[${bld.id}].rk='${key}';closeModal();toast('Recipe: ${key}');">
+      <div class="mopt-name">${ITEMS[Object.keys(rec.out)[0]]?.ico||'?'} ${key}</div>
+      <div class="mopt-sub">${ins} → ${outs} (${rec.t}s, ${rec.pw}MW)</div>
+    </div>`;
+  }
+  openModal(`${BD[bld.type].n} — Select Recipe`,html);
+}
+
+function openStorageView(bld){
+  const items=bld.storageItems||{};
+  const cap=bld.type==='storage_ind'?1000:200;
+  const tot=Object.values(items).reduce((a,b)=>a+b,0);
+  let html=`<div style="color:#64748b;font-size:11px;margin-bottom:8px">${tot}/${cap} items stored</div>`;
+  for(const[it,n]of Object.entries(items)){
+    if(n<=0)continue;
+    const idef=ITEMS[it];
+    html+=`<div style="padding:4px;background:#080e16;margin-bottom:3px;border-radius:2px;font-size:11px;display:flex;gap:8px;align-items:center">
+      <span style="font-size:16px">${idef?.ico||'?'}</span>
+      <span>${idef?.n||it}</span>
+      <span style="margin-left:auto;color:#94a3b8">${n}</span>
+    </div>`;
+  }
+  if(!Object.keys(items).length)html+='<div style="color:#475569;font-size:11px">Empty</div>';
+  openModal(`${BD[bld.type].n} Contents`,html);
+}
+
+// ========== INPUT HANDLING ==========
+window.addEventListener('keydown',e=>{
+  G.keys[e.key.toLowerCase()]=true;
+  if(e.key==='r'||e.key==='R'){
+    G.placingRot=(G.placingRot+1)%4;
+    if(G.placing)toast(`Rotation: ${['North','East','South','West'][G.placingRot]}`);
+  }
+  if(e.key==='Escape'){
+    G.placing=null;
+    document.getElementById('bmenu').classList.remove('open');
+    document.getElementById('ov-research').classList.remove('open');
+    document.getElementById('milestones-panel').classList.remove('open');
+    closeModal();
+    updateBuildMenu();
+  }
+  if(e.key==='e'||e.key==='E'){
+    document.getElementById('bmenu').classList.toggle('open');
+    if(document.getElementById('bmenu').classList.contains('open'))updateBuildMenu();
+  }
+  if(e.key>='1'&&e.key<='9'){G.selSlot=parseInt(e.key)-1;updateInvHUD()}
+  if(e.key==='0'){G.selSlot=9;updateInvHUD()}
+  if(e.key===' ')e.preventDefault();
+});
+window.addEventListener('keyup',e=>{G.keys[e.key.toLowerCase()]=false});
+
+// Mouse
+CV.addEventListener('mousemove',e=>{
+  const wpos=s2w(e.clientX,e.clientY);
+  G.mouse.wx=wpos.x;G.mouse.wy=wpos.y;
+  G.mouse.tx=Math.floor(wpos.x/C.TILE);G.mouse.ty=Math.floor(wpos.y/C.TILE);
+  if(G.dragging){
+    G.cam.x=G.camS.x-(e.clientX-G.dragS.x)/G.cam.zoom;
+    G.cam.y=G.camS.y-(e.clientY-G.dragS.y)/G.cam.zoom;
+  }
+});
+CV.addEventListener('mousedown',e=>{
+  if(e.button===0){
+    if(G.placing){handlePlace(G.mouse.tx,G.mouse.ty);return}
+    G.dragging=true;G.dragS={x:e.clientX,y:e.clientY};G.camS={x:G.cam.x,y:G.cam.y};
+    G.hmHeld=true;
+  }
+  if(e.button===2){e.preventDefault();handleRightClick(G.mouse.tx,G.mouse.ty)}
+});
+CV.addEventListener('mouseup',e=>{G.dragging=false;G.hmHeld=false});
+CV.addEventListener('contextmenu',e=>e.preventDefault());
+CV.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const f=e.deltaY>0?0.88:1.12;
+  G.cam.zoom=clamp(G.cam.zoom*f,C.MIN_ZOOM,C.MAX_ZOOM);
+},{passive:false});
+
+// Touch
+let _ltx=0,_lty=0,_lt=0,_lmov=false;
+CV.addEventListener('touchstart',e=>{
+  e.preventDefault();G.isTouch=true;
+  document.getElementById('joystick-zone').style.display='block';
+  document.getElementById('mobactions').style.display='flex';
+  if(e.touches.length===2){
+    const[a,b]=e.touches;
+    G.pinchDist=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+    G.pinchZoom=G.cam.zoom;return;
+  }
+  const t=e.touches[0];
+  _ltx=t.clientX;_lty=t.clientY;_lt=Date.now();_lmov=false;
+  G.dragging=true;G.dragS={x:t.clientX,y:t.clientY};G.camS={x:G.cam.x,y:G.cam.y};
+  G.longTimer=setTimeout(()=>{
+    if(!_lmov){
+      const w=s2w(_ltx,_lty);
+      handleRightClick(Math.floor(w.x/C.TILE),Math.floor(w.y/C.TILE));
+      G.dragging=false;
+    }
+  },500);
+},{passive:false});
+
+CV.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  if(e.touches.length===2){
+    const[a,b]=e.touches;
+    const d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+    G.cam.zoom=clamp(G.pinchZoom*d/G.pinchDist,C.MIN_ZOOM,C.MAX_ZOOM);return;
+  }
+  const t=e.touches[0];
+  if(Math.abs(t.clientX-_ltx)>3||Math.abs(t.clientY-_lty)>3){_lmov=true;clearTimeout(G.longTimer)}
+  if(G.dragging){
+    G.cam.x=G.camS.x-(t.clientX-G.dragS.x)/G.cam.zoom;
+    G.cam.y=G.camS.y-(t.clientY-G.dragS.y)/G.cam.zoom;
+  }
+  _ltx=t.clientX;_lty=t.clientY;
+  const w=s2w(t.clientX,t.clientY);
+  G.mouse.wx=w.x;G.mouse.wy=w.y;G.mouse.tx=Math.floor(w.x/C.TILE);G.mouse.ty=Math.floor(w.y/C.TILE);
+},{passive:false});
+
+CV.addEventListener('touchend',e=>{
+  e.preventDefault();clearTimeout(G.longTimer);G.dragging=false;
+  if(!_lmov&&Date.now()-_lt<350){
+    const w=s2w(_ltx,_lty);
+    const tx=Math.floor(w.x/C.TILE),ty=Math.floor(w.y/C.TILE);
+    if(G.placing)handlePlace(tx,ty);
+    else{
+      const bld=getBldAt(tx,ty);
+      if(bld){
+        if(bld.type==='research')openResearchOverlay();
+        else if(bld.type==='storage'||bld.type==='storage_ind')openStorageView(bld);
+        else openRecipeSelect(bld);
+      }
+    }
+  }
+},{passive:false});
+
+// Joystick
+const jzone=document.getElementById('joystick-zone');
+const jthumb=document.getElementById('jthumb');
+jzone.addEventListener('touchstart',e=>{
+  e.stopPropagation();e.preventDefault();
+  G.joy.touchId=e.changedTouches[0].identifier;G.joy.on=true;
+},{passive:false});
+jzone.addEventListener('touchmove',e=>{
+  e.stopPropagation();e.preventDefault();
+  for(const t of e.changedTouches){
+    if(t.identifier!==G.joy.touchId)continue;
+    const rect=jzone.getBoundingClientRect();
+    const cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
+    let dx=t.clientX-cx,dy=t.clientY-cy;
+    const d=Math.sqrt(dx*dx+dy*dy);
+    const max=32;if(d>max){dx=dx/d*max;dy=dy/d*max}
+    G.joy.dx=dx/max;G.joy.dy=dy/max;
+    jthumb.style.transform=`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`;
+  }
+},{passive:false});
+jzone.addEventListener('touchend',e=>{
+  e.stopPropagation();e.preventDefault();
+  G.joy.on=false;G.joy.dx=0;G.joy.dy=0;
+  jthumb.style.transform='translate(-50%,-50%)';
+},{passive:false});
+
+// Mobile action buttons
+document.getElementById('mob-rot').addEventListener('click',()=>{
+  G.placingRot=(G.placingRot+1)%4;
+  toast(`Rotation: ${['North','East','South','West'][G.placingRot]}`);
+});
+document.getElementById('mob-del').addEventListener('click',()=>{
+  const pt=w2t(G.player.x,G.player.y);
+  handleRightClick(pt.x,pt.y);
+});
+document.getElementById('mob-hand').addEventListener('click',()=>{
+  const pt=w2t(G.player.x,G.player.y);
+  const tile=tileAt(pt.x,pt.y);
+  const ore=ORE_TO_ITEM[tile];
+  if(ore){addInv(ore,3);toast(`+3 ${ITEMS[ore].n}`);updateInvHUD();checkMilestones()}
+  else toast('Stand on an ore node to mine!');
+});
+
+// Build toggle
+document.getElementById('btoggle').addEventListener('click',()=>{
+  document.getElementById('bmenu').classList.toggle('open');
+  if(document.getElementById('bmenu').classList.contains('open'))updateBuildMenu();
+});
+
+// Top bar
+document.getElementById('btn-save').addEventListener('click',saveGame);
+document.getElementById('btn-load').addEventListener('click',loadGame);
+document.getElementById('btn-research').addEventListener('click',openResearchOverlay);
+document.getElementById('btn-miles').addEventListener('click',()=>{
+  const p=document.getElementById('milestones-panel');
+  p.classList.toggle('open');
+  if(p.classList.contains('open'))updateMilestonesPanel();
+});
+document.getElementById('btn-close-research').addEventListener('click',()=>document.getElementById('ov-research').classList.remove('open'));
+document.getElementById('minimap').addEventListener('click',e=>{
+  const r=e.currentTarget.getBoundingClientRect();
+  G.cam.x=(e.clientX-r.left)/120*C.W*C.TILE;
+  G.cam.y=(e.clientY-r.top)/120*C.H*C.TILE;
+});
+document.getElementById('modal').addEventListener('click',e=>{
+  if(e.target===document.getElementById('modal'))closeModal();
+});
+
+function openResearchOverlay(){
+  document.getElementById('ov-research').classList.add('open');
+  updateResearchUI();
+}
+
+// ========== PLACE / INTERACT ==========
+function handlePlace(tx,ty){
+  const type=G.placing;if(!type)return;
+  let placed;
+  if(type==='belt_t1')placed=placeBelt(tx,ty,G.placingRot,1);
+  else if(type==='belt_t2')placed=placeBelt(tx,ty,G.placingRot,2);
+  else if(type==='pipe')placed=placePipe(tx,ty,G.placingRot);
+  else placed=placeBuilding(type,tx,ty,G.placingRot);
+  if(placed){updatePower();updateInvHUD();checkMilestones()}
+}
+
+function handleRightClick(tx,ty){
+  const belt=getBeltAt(tx,ty);
+  if(belt){removeBelt(belt.id);updateInvHUD();return}
+  const pipe=getPipeAt(tx,ty);
+  if(pipe){addInv('iron_plate',2);delete G.pipes[pipe.id];updateInvHUD();return}
+  const bld=getBldAt(tx,ty);
+  if(bld){
+    if(bld.type==='research'){openResearchOverlay();return}
+    if(bld.type==='storage'||bld.type==='storage_ind'){openStorageView(bld);return}
+    const myR=Object.entries(RECIPES).filter(([,r])=>r.machine===bld.type);
+    if(myR.length>1){openRecipeSelect(bld);return}
+    removeBuilding(bld.id);updateInvHUD();
+  }
+}
+
+// ========== PLAYER UPDATE ==========
+function updatePlayer(dt){
+  let vx=0,vy=0;
+  const spd=C.PLAYER_SPEED;
+  if(G.keys['w']||G.keys['arrowup'])vy=-spd;
+  if(G.keys['s']||G.keys['arrowdown'])vy=spd;
+  if(G.keys['a']||G.keys['arrowleft'])vx=-spd;
+  if(G.keys['d']||G.keys['arrowright'])vx=spd;
+  if(G.joy.on){vx=G.joy.dx*spd;vy=G.joy.dy*spd}
+  if(vx&&vy){const f=1/Math.SQRT2;vx*=f;vy*=f}
+  G.player.vx=vx;G.player.vy=vy;
+  G.player.x=clamp(G.player.x+vx*dt,0,C.W*C.TILE);
+  G.player.y=clamp(G.player.y+vy*dt,0,C.H*C.TILE);
+
+  // Hand mining
+  if(G.keys[' ']||G.hmHeld){
+    const pt=w2t(G.player.x,G.player.y);
+    const ore=ORE_TO_ITEM[tileAt(pt.x,pt.y)];
+    if(ore){
+      G.hmTimer=(G.hmTimer||0)+dt;
+      if(G.hmTimer>=1/C.HAND_MINE_RATE){
+        G.hmTimer=0;addInv(ore,1);
+        updateInvHUD();checkMilestones();
+      }
+    }else G.hmTimer=0;
+  }
+
+  // Camera follow (smooth)
+  G.cam.x=lerp(G.cam.x,G.player.x,Math.min(1,5*dt));
+  G.cam.y=lerp(G.cam.y,G.player.y,Math.min(1,5*dt));
+}
+
+// ========== SAVE / LOAD ==========
+function saveGame(){
+  try{
+    const s={
+      world:Array.from(G.world),
+      buildings:G.buildings,belts:G.belts,
+      beltItems:Object.fromEntries(Object.entries(G.beltItems).map(([k,v])=>[k,Array.from(v)])),
+      pipes:G.pipes,nextId:G.nextId,
+      player:G.player,inv:G.inv,cam:G.cam,
+      research:G.research,milestones:G.milestones,stats:G.stats,
+      time:G.time,day:G.day,
+    };
+    localStorage.setItem('factoryGame_save',JSON.stringify(s));
+    toast('✅ Game saved!');
+  }catch(e){toast('⚠️ Save failed: '+e.message)}
+}
+function loadGame(){
+  try{
+    const raw=localStorage.getItem('factoryGame_save');
+    if(!raw){toast('No save found!');return}
+    const s=JSON.parse(raw);
+    G.world=new Uint8Array(s.world);
+    G.buildings=s.buildings||{};G.belts=s.belts||{};
+    G.beltItems=Object.fromEntries(Object.entries(s.beltItems||{}).map(([k,v])=>[k,v||[]]));
+    G.pipes=s.pipes||{};G.nextId=s.nextId||1;
+    G.player=s.player||G.player;G.inv=s.inv||G.inv;G.cam=s.cam||G.cam;
+    G.research=s.research||{t1:true,t2:false,t3:false};
+    G.milestones=s.milestones||Array(7).fill(false);
+    G.stats=s.stats||{};G.time=s.time||0;G.day=s.day||1;
+    // Rebuild missing belt items arrays
+    for(const id in G.belts)if(!G.beltItems[id])G.beltItems[id]=[];
+    updatePower();updateBuildMenu();updateInvHUD();
+    toast('✅ Game loaded!');
+  }catch(e){toast('Error loading: '+e.message)}
+}
+
+// ========== GAME LOOP ==========
+let lastTime=0;
+function loop(ts){
+  const dt=Math.min((ts-lastTime)/1000,0.1);lastTime=ts;
+
+  updatePlayer(dt);
+  tickBuildings(dt);
+  tickBelts(dt);
+  tickPipes(dt);
+
+  G.time+=dt;G.day=1+Math.floor(G.time/600);
+
+  G.autosaveTimer=(G.autosaveTimer||0)+dt;
+  if(G.autosaveTimer>=C.AUTOSAVE){G.autosaveTimer=0;saveGame()}
+
+  render(ts);
+
+  G.minimapTimer+=dt;
+  if(G.minimapTimer>1.2){G.minimapTimer=0;drawMinimap()}
+
+  G.hudTimer+=dt;
+  if(G.hudTimer>0.3){
+    G.hudTimer=0;
+    updatePowerHUD();
+    document.getElementById('day-txt').textContent=`Day ${G.day}`;
+    checkMilestones();
+    // Brownout warning
+    if(!G.powerOK&&G.powerCons>0&&Math.floor(G.time)%10===0)toast('⚠️ Brownout! Add more power generators!');
+  }
+
+  requestAnimationFrame(loop);
+}
+
+// ========== INIT ==========
+function init(){
+  genWorld(12345);
+  updateBuildMenu();
+  updateInvHUD();
+  updateMilestonesPanel();
+  drawMinimap();
+  toast('🚀 Welcome to FactoryWorld!');
+  setTimeout(()=>toast('WASD=move · Space=mine · E=build menu · R=rotate'),500);
+  setTimeout(()=>toast('Left-click=place · Right-click=remove/inspect'),1200);
+  requestAnimationFrame(loop);
+}
+init();
+</script>
+</body>
+</html>
